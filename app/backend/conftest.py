@@ -124,4 +124,3 @@ def multiple_subscriptions(session):
         session.refresh(sub)
 
     return subscriptions
-    
