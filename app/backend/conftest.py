@@ -1,13 +1,7 @@
 """
 Configuration et fixtures pour les tests pytest
 """
-import sys
 import os
-
-# --- AJOUTER CE BLOC ---
-# Ajoute le dossier courant (où se trouve conftest.py) au chemin de recherche Python
-sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
-
 import tempfile
 from datetime import date
 
@@ -15,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 
-# Ensure these imports work by setting PYTHONPATH (see instructions below)
 from main import app
 from models import Subscription
+
 
 @pytest.fixture(scope="function")
 def test_db_engine():
@@ -50,7 +44,7 @@ def session(test_db_engine):
 def client(test_db_engine):
     """Créer un client de test FastAPI avec une base de données de test"""
     # Note: SQLModel.metadata.create_all is already called in test_db_engine
-    
+
     # Remplacer temporairement l'engine dans main.py
     import main
     original_engine = main.engine
