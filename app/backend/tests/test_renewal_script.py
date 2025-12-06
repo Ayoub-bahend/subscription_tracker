@@ -69,7 +69,9 @@ class TestRenewalScript:
             subscription = session.get(Subscription, original_id)
             assert subscription.usage_count == 0  # Réinitialisé
             # La date devrait être repoussée d'un mois
-            expected_date = pendulum.instance(yesterday).add(months=1).date()
+            next_billing = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
+            expected_date_pendulum = next_billing.add(months=1)
+            expected_date = date(expected_date_pendulum.year, expected_date_pendulum.month, expected_date_pendulum.day)
             assert subscription.next_billing_date == expected_date
     
     def test_renewal_yearly_subscription(self, test_db_for_renewal):
@@ -103,7 +105,9 @@ class TestRenewalScript:
             subscription = session.get(Subscription, original_id)
             assert subscription.usage_count == 0
             # La date devrait être repoussée d'un an
-            expected_date = pendulum.instance(yesterday).add(years=1).date()
+            next_billing = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
+            expected_date_pendulum = next_billing.add(years=1)
+            expected_date = date(expected_date_pendulum.year, expected_date_pendulum.month, expected_date_pendulum.day)
             assert subscription.next_billing_date == expected_date
     
     def test_renewal_no_subscriptions_due(self, test_db_for_renewal):
