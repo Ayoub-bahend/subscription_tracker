@@ -47,7 +47,7 @@ def create_subscription(subscription: SubscriptionCreate):
             price=subscription.price,
             billing_cycle=subscription.billing_cycle,
             next_billing_date=subscription.next_billing_date,
-            usage_count=0
+            usage_count=0,
         )
         session.add(db_subscription)
         session.commit()
@@ -85,7 +85,7 @@ def increment_usage(subscription_id: int):
         return {
             "usage_count": subscription.usage_count,
             "cost_per_use": round(cost_per_use, 2),
-            "subscription": SubscriptionResponse.model_validate(subscription)
+            "subscription": SubscriptionResponse.model_validate(subscription),
         }
 
 
@@ -114,7 +114,7 @@ def get_dashboard():
                 total_cost=0,
                 total_usage=0,
                 most_valuable=[],
-                least_valuable=[]
+                least_valuable=[],
             )
 
         # Calculer les métriques
@@ -129,21 +129,29 @@ def get_dashboard():
             else:
                 cost_per_use = sub.price
 
-            subscriptions_with_cpu.append({
-                "subscription": SubscriptionResponse.model_validate(sub),
-                "cost_per_use": round(cost_per_use, 2)
-            })
+            subscriptions_with_cpu.append(
+                {
+                    "subscription": SubscriptionResponse.model_validate(sub),
+                    "cost_per_use": round(cost_per_use, 2),
+                }
+            )
 
         # Trier par coût par utilisation (le plus rentable = usage_count élevé, prix faible)
-        valuable = [s for s in subscriptions_with_cpu if s["subscription"].usage_count > 0]
+        valuable = [
+            s for s in subscriptions_with_cpu if s["subscription"].usage_count > 0
+        ]
         valuable_sorted = sorted(valuable, key=lambda x: x["cost_per_use"])
         most_valuable = [s["subscription"] for s in valuable_sorted[:3]]
 
         # Pour "least_valuable", on cherche ceux avec 0 usage ou coût par utilisation élevé
-        least_valuable_sorted = sorted(subscriptions_with_cpu, key=lambda x: (
-            not x["subscription"].usage_count == 0,  # False pour usage_count==0 (vient en premier)
-            -x["cost_per_use"]  # Puis par coût par utilisation décroissant
-        ))
+        least_valuable_sorted = sorted(
+            subscriptions_with_cpu,
+            key=lambda x: (
+                not x["subscription"].usage_count
+                == 0,  # False pour usage_count==0 (vient en premier)
+                -x["cost_per_use"],  # Puis par coût par utilisation décroissant
+            ),
+        )
         least_valuable = [s["subscription"] for s in least_valuable_sorted[:3]]
 
         return DashboardData(
@@ -151,10 +159,11 @@ def get_dashboard():
             total_cost=round(total_cost, 2),
             total_usage=total_usage,
             most_valuable=most_valuable,
-            least_valuable=least_valuable
+            least_valuable=least_valuable,
         )
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8000)

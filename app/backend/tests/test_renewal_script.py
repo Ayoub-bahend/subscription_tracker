@@ -1,6 +1,7 @@
 """
 Tests pour le script de renouvellement automatique
 """
+
 # pylint: disable=redefined-outer-name
 import os
 import tempfile
@@ -18,7 +19,7 @@ import renewal_script
 @pytest.fixture
 def test_db_engine():
     """Créer une base de données temporaire pour les tests de renouvellement"""
-    db_fd, db_path = tempfile.mkstemp(suffix='.db')
+    db_fd, db_path = tempfile.mkstemp(suffix=".db")
     engine = create_engine(f"sqlite:///{db_path}", echo=False)
     SQLModel.metadata.create_all(engine)
 
@@ -56,7 +57,7 @@ class TestRenewalScript:
                 price=17.99,
                 billing_cycle="Monthly",
                 next_billing_date=yesterday,
-                usage_count=10
+                usage_count=10,
             )
             session.add(subscription)
             session.commit()
@@ -88,7 +89,7 @@ class TestRenewalScript:
                 price=299.99,
                 billing_cycle="Yearly",
                 next_billing_date=yesterday,
-                usage_count=50
+                usage_count=50,
             )
             session.add(subscription)
             session.commit()
@@ -118,7 +119,7 @@ class TestRenewalScript:
                 price=17.99,
                 billing_cycle="Monthly",
                 next_billing_date=future_date,
-                usage_count=5
+                usage_count=5,
             )
             session.add(subscription)
             session.commit()
@@ -144,27 +145,31 @@ class TestRenewalScript:
                 price=17.99,
                 billing_cycle="Monthly",
                 next_billing_date=yesterday,
-                usage_count=10
+                usage_count=10,
             )
             sub_spotify = Subscription(
                 name="Spotify",
                 price=10.99,
                 billing_cycle="Monthly",
                 next_billing_date=yesterday,
-                usage_count=20
+                usage_count=20,
             )
             sub_adobe = Subscription(
                 name="Adobe",
                 price=29.99,
                 billing_cycle="Monthly",
                 next_billing_date=tomorrow,
-                usage_count=5
+                usage_count=5,
             )
 
             session.add_all([sub_netflix, sub_spotify, sub_adobe])
             session.commit()
             # Capture IDs
-            ids = {"netflix": sub_netflix.id, "spotify": sub_spotify.id, "adobe": sub_adobe.id}
+            ids = {
+                "netflix": sub_netflix.id,
+                "spotify": sub_spotify.id,
+                "adobe": sub_adobe.id,
+            }
 
         renewal_script.renew_subscriptions()
 

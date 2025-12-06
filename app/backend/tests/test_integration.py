@@ -1,6 +1,7 @@
 """
 Tests d'intégration pour les endpoints API
 """
+
 import pytest
 from fastapi import status
 
@@ -14,7 +15,7 @@ class TestSubscriptionEndpoints:
             "name": "Netflix",
             "price": 17.99,
             "billing_cycle": "Monthly",
-            "next_billing_date": "2024-12-15"
+            "next_billing_date": "2024-12-15",
         }
 
         response = client.post("/subscriptions", json=subscription_data)
@@ -151,7 +152,7 @@ class TestDashboardEndpoint:
             "name": "Test Service",
             "price": 20.0,
             "billing_cycle": "Monthly",
-            "next_billing_date": "2024-12-15"
+            "next_billing_date": "2024-12-15",
         }
         create_response = client.post("/subscriptions", json=subscription_data)
         subscription_id = create_response.json()["id"]
@@ -181,7 +182,7 @@ class TestIntegrationFlow:
             "name": "Disney+",
             "price": 10.99,
             "billing_cycle": "Monthly",
-            "next_billing_date": "2024-12-20"
+            "next_billing_date": "2024-12-20",
         }
         create_response = client.post("/subscriptions", json=subscription_data)
         subscription_id = create_response.json()["id"]
@@ -212,12 +213,15 @@ class TestIntegrationFlow:
         # Créer plusieurs abonnements
         subscriptions = []
         for name, price in [("Netflix", 17.99), ("Spotify", 10.99), ("Adobe", 29.99)]:
-            response = client.post("/subscriptions", json={
-                "name": name,
-                "price": price,
-                "billing_cycle": "Monthly",
-                "next_billing_date": "2024-12-15"
-            })
+            response = client.post(
+                "/subscriptions",
+                json={
+                    "name": name,
+                    "price": price,
+                    "billing_cycle": "Monthly",
+                    "next_billing_date": "2024-12-15",
+                },
+            )
             subscriptions.append(response.json()["id"])
 
         # Utiliser différemment chaque service

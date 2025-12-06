@@ -2,6 +2,7 @@
 Script de renouvellement automatique des abonnements.
 À exécuter quotidiennement (via cron) pour réinitialiser les compteurs mensuels.
 """
+
 import os
 from datetime import date
 import pendulum
@@ -31,7 +32,7 @@ def renew_subscriptions():
             next_billing = pendulum.date(
                 subscription.next_billing_date.year,
                 subscription.next_billing_date.month,
-                subscription.next_billing_date.day
+                subscription.next_billing_date.day,
             )
 
             # Si la date de facturation est passée ou aujourd'hui
@@ -43,10 +44,14 @@ def renew_subscriptions():
                 # Mettre à jour la date de prochain paiement
                 if subscription.billing_cycle == "Monthly":
                     new_date = next_billing.add(months=1)
-                    subscription.next_billing_date = date(new_date.year, new_date.month, new_date.day)
+                    subscription.next_billing_date = date(
+                        new_date.year, new_date.month, new_date.day
+                    )
                 elif subscription.billing_cycle == "Yearly":
                     new_date = next_billing.add(years=1)
-                    subscription.next_billing_date = date(new_date.year, new_date.month, new_date.day)
+                    subscription.next_billing_date = date(
+                        new_date.year, new_date.month, new_date.day
+                    )
 
                 session.add(subscription)
                 renewed_count += 1

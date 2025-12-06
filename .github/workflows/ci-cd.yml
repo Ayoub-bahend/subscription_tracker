@@ -38,7 +38,7 @@ jobs:
         working-directory: ./app/backend
         run: |
           export PYTHONPATH=$PYTHONPATH:.
-          pylint --fail-under=6.0 *.py
+          pylint --fail-under=7.0 *.py
 
       - name: Lint Python with flake8
         working-directory: ./app/backend

@@ -1,6 +1,7 @@
 """
 Tests unitaires pour les modèles de données
 """
+
 # pylint: disable=R0801
 from datetime import date
 import pytest
@@ -19,7 +20,7 @@ class TestSubscriptionModel:
             price=17.99,
             billing_cycle="Monthly",
             next_billing_date=date(2024, 12, 15),
-            usage_count=0
+            usage_count=0,
         )
 
         session.add(subscription)
@@ -38,7 +39,7 @@ class TestSubscriptionModel:
             name="Spotify",
             price=10.99,
             billing_cycle="Monthly",
-            next_billing_date=date(2024, 12, 20)
+            next_billing_date=date(2024, 12, 20),
         )
 
         session.add(subscription)
@@ -68,7 +69,7 @@ class TestSubscriptionCreate:
             name="Netflix",
             price=17.99,
             billing_cycle="Monthly",
-            next_billing_date=date(2024, 12, 15)
+            next_billing_date=date(2024, 12, 15),
         )
 
         assert data.name == "Netflix"
@@ -87,7 +88,7 @@ class TestSubscriptionCreate:
                 name="Netflix",
                 price="invalid",  # Doit être un nombre
                 billing_cycle="Monthly",
-                next_billing_date=date(2024, 12, 15)
+                next_billing_date=date(2024, 12, 15),
             )
 
     def test_subscription_create_date_validation(self):
@@ -97,7 +98,7 @@ class TestSubscriptionCreate:
                 name="Netflix",
                 price=17.99,
                 billing_cycle="Monthly",
-                next_billing_date="invalid-date"  # Doit être une date
+                next_billing_date="invalid-date",  # Doit être une date
             )
 
 

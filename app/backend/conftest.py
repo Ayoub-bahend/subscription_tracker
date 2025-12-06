@@ -1,6 +1,7 @@
 """
 Configuration et fixtures pour les tests pytest
 """
+
 import os
 import tempfile
 from datetime import date
@@ -17,7 +18,7 @@ from models import Subscription
 def test_db_engine():
     """Créer une base de données SQLite temporaire pour chaque test"""
     # Créer un fichier temporaire pour la base de données
-    db_fd, db_path = tempfile.mkstemp(suffix='.db')
+    db_fd, db_path = tempfile.mkstemp(suffix=".db")
 
     # Créer l'engine avec la base de test
     engine = create_engine(f"sqlite:///{db_path}", echo=False)
@@ -47,6 +48,7 @@ def client(test_db_engine):
 
     # Remplacer temporairement l'engine dans main.py
     import main
+
     original_engine = main.engine
     main.engine = test_db_engine
 
@@ -65,7 +67,7 @@ def sample_subscription_data():
         "name": "Netflix",
         "price": 17.99,
         "billing_cycle": "Monthly",
-        "next_billing_date": date(2024, 12, 15)
+        "next_billing_date": date(2024, 12, 15),
     }
 
 
@@ -84,12 +86,27 @@ def sample_subscription(session, sample_subscription_data):
 def multiple_subscriptions(session):
     """Créer plusieurs abonnements de test"""
     subscriptions_data = [
-        {"name": "Netflix", "price": 17.99, "billing_cycle": "Monthly",
-         "next_billing_date": date(2024, 12, 15), "usage_count": 5},
-        {"name": "Spotify", "price": 10.99, "billing_cycle": "Monthly",
-         "next_billing_date": date(2024, 12, 20), "usage_count": 30},
-        {"name": "Adobe", "price": 29.99, "billing_cycle": "Monthly",
-         "next_billing_date": date(2024, 12, 25), "usage_count": 0},
+        {
+            "name": "Netflix",
+            "price": 17.99,
+            "billing_cycle": "Monthly",
+            "next_billing_date": date(2024, 12, 15),
+            "usage_count": 5,
+        },
+        {
+            "name": "Spotify",
+            "price": 10.99,
+            "billing_cycle": "Monthly",
+            "next_billing_date": date(2024, 12, 20),
+            "usage_count": 30,
+        },
+        {
+            "name": "Adobe",
+            "price": 29.99,
+            "billing_cycle": "Monthly",
+            "next_billing_date": date(2024, 12, 25),
+            "usage_count": 0,
+        },
     ]
 
     subscriptions = []

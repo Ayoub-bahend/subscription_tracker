@@ -1,6 +1,7 @@
 """
 Tests unitaires pour les calculs métier (coût par utilisation, etc.)
 """
+
 from datetime import date
 import pytest
 
@@ -11,12 +12,15 @@ from models import Subscription
 class TestCostPerUseCalculations:
     """Tests pour le calcul du coût par utilisation"""
 
-    @pytest.mark.parametrize("name, price, usage, expected, margin", [
-        ("Netflix", 17.99, 0, 17.99, 0.01),
-        ("Netflix", 17.99, 1, 17.99, 0.01),
-        ("Spotify", 10.99, 30, 0.366, 0.01),
-        ("Adobe", 29.99, 2, 14.995, 0.01),
-    ])
+    @pytest.mark.parametrize(
+        "name, price, usage, expected, margin",
+        [
+            ("Netflix", 17.99, 0, 17.99, 0.01),
+            ("Netflix", 17.99, 1, 17.99, 0.01),
+            ("Spotify", 10.99, 30, 0.366, 0.01),
+            ("Adobe", 29.99, 2, 14.995, 0.01),
+        ],
+    )
     def test_calculate_cost_per_use(self, name, price, usage, expected, margin):
         """
         Test paramétré du coût par utilisation.
@@ -27,7 +31,7 @@ class TestCostPerUseCalculations:
             price=price,
             billing_cycle="Monthly",
             next_billing_date=date(2024, 12, 15),
-            usage_count=usage
+            usage_count=usage,
         )
 
         if subscription.usage_count > 0:
@@ -62,13 +66,14 @@ class TestDashboardCalculations:
         for sub in multiple_subscriptions:
             if sub.usage_count > 0:
                 cost_per_use = sub.price / sub.usage_count
-                subscriptions_with_cpu.append({
-                    "subscription": sub,
-                    "cost_per_use": cost_per_use
-                })
+                subscriptions_with_cpu.append(
+                    {"subscription": sub, "cost_per_use": cost_per_use}
+                )
 
         # Trier par cost_per_use croissant (le plus rentable en premier)
-        sorted_valuable = sorted(subscriptions_with_cpu, key=lambda x: x["cost_per_use"])
+        sorted_valuable = sorted(
+            subscriptions_with_cpu, key=lambda x: x["cost_per_use"]
+        )
 
         # Spotify devrait être en premier (0.366), puis Netflix (3.598)
         assert sorted_valuable[0]["subscription"].name == "Spotify"
@@ -78,17 +83,18 @@ class TestDashboardCalculations:
         """Test du tri pour trouver les services les moins rentables"""
         subscriptions_with_cpu = []
         for sub in multiple_subscriptions:
-            cost_per_use = sub.price / sub.usage_count if sub.usage_count > 0 else sub.price
-            subscriptions_with_cpu.append({
-                "subscription": sub,
-                "cost_per_use": cost_per_use
-            })
+            cost_per_use = (
+                sub.price / sub.usage_count if sub.usage_count > 0 else sub.price
+            )
+            subscriptions_with_cpu.append(
+                {"subscription": sub, "cost_per_use": cost_per_use}
+            )
 
         # Trier : d'abord ceux à 0 usage, puis par cost_per_use décroissant
         # On utilise not() pour que False (usage_count==0) vienne en premier
         sorted_least_valuable = sorted(
             subscriptions_with_cpu,
-            key=lambda x: (not x["subscription"].usage_count == 0, -x["cost_per_use"])
+            key=lambda x: (not x["subscription"].usage_count == 0, -x["cost_per_use"]),
         )
 
         # Adobe devrait être en premier (0 usage), puis Netflix (le plus cher par use)

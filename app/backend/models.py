@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 class Subscription(SQLModel, table=True):
     """Modèle de base de données pour un abonnement"""
+
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
     price: float
@@ -16,6 +17,7 @@ class Subscription(SQLModel, table=True):
 
 class SubscriptionCreate(BaseModel):
     """Modèle pour créer un abonnement"""
+
     name: str
     price: float
     billing_cycle: str
@@ -24,22 +26,23 @@ class SubscriptionCreate(BaseModel):
 
 class SubscriptionResponse(BaseModel):
     """Modèle de réponse pour un abonnement"""
+
     id: int
     name: str
     price: float
     billing_cycle: str
     next_billing_date: date
     usage_count: int
-    
+
     class Config:
         from_attributes = True
 
 
 class DashboardData(BaseModel):
     """Modèle de réponse pour le dashboard"""
+
     subscriptions: List[SubscriptionResponse]
     total_cost: float
     total_usage: int
     most_valuable: List[SubscriptionResponse]
     least_valuable: List[SubscriptionResponse]
-
