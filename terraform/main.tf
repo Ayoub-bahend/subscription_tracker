@@ -37,10 +37,10 @@ data "aws_availability_zones" "available" {
 module "vpc" {
   source = "./modules/vpc"
 
-  vpc_cidr            = var.vpc_cidr
-  availability_zones  = slice(data.aws_availability_zones.available.names, 0, 2)
-  environment         = var.environment
-  project_name        = var.project_name
+  vpc_cidr           = var.vpc_cidr
+  availability_zones = slice(data.aws_availability_zones.available.names, 0, 2)
+  environment        = var.environment
+  project_name       = var.project_name
 }
 
 # Module EKS

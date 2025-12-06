@@ -42,6 +42,6 @@ variable "eks_instance_type" {
 variable "allowed_cidr_blocks" {
   description = "CIDR blocks autorisés pour accéder aux ressources"
   type        = list(string)
-  default     = ["0.0.0.0/0"]  # Pour dev uniquement, restreindre en prod
+  default     = ["0.0.0.0/0"] # Pour dev uniquement, restreindre en prod
 }
 
