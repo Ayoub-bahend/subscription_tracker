@@ -1,19 +1,23 @@
-terraform {
-  required_version = ">= 1.5.0"
+# --- 1. CONFIGURATION DU PROVIDER (OBLIGATOIRE) ---
+provider "aws" {
+  region = var.aws_region
 
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
+  default_tags {
+    tags = {
+      Project     = "SubTracker"
+      ManagedBy   = "Terraform"
+      Environment = var.environment
     }
   }
 }
 
+# --- 2. DATA SOURCES ---
 # Data source pour récupérer les AZs disponibles
 data "aws_availability_zones" "available" {
   state = "available"
 }
 
+# --- 3. MODULES ---
 # Module VPC
 module "vpc" {
   source = "./modules/vpc"
@@ -47,4 +51,3 @@ module "ecr" {
   ]
   environment = var.environment
 }
-
