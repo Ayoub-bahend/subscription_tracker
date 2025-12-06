@@ -61,7 +61,7 @@ jobs:
       - name: Lint JavaScript
         working-directory: ./app/frontend
         run: |
-          npm run lint || echo "No lint script found"
+          npm run lint
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v2
@@ -133,7 +133,7 @@ jobs:
       - name: Run tests
         working-directory: ./app/frontend
         run: |
-          npm test || echo "No tests configured"
+          npm test
 
   build-and-push:
     name: Build and Push Docker Images
