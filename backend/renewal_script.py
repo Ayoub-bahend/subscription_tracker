@@ -1,0 +1,51 @@
+"""
+Script de renouvellement automatique des abonnements.
+À exécuter quotidiennement (via cron) pour réinitialiser les compteurs mensuels.
+"""
+import os
+import pendulum
+from sqlmodel import Session, select, create_engine
+from models import Subscription
+
+# Chemin vers la base de données
+# En production Docker, utiliser /app/data, sinon le répertoire local
+if os.path.exists("/app/data"):
+    db_path = "/app/data/subscriptions.db"
+else:
+    db_path = os.path.join(os.path.dirname(__file__), "subscriptions.db")
+engine = create_engine(f"sqlite:///{db_path}")
+
+
+def renew_subscriptions():
+    """Réinitialise les compteurs d'utilisation et met à jour les dates de facturation"""
+    today = pendulum.now().date()
+    
+    with Session(engine) as session:
+        subscriptions = session.exec(select(Subscription)).all()
+        
+        renewed_count = 0
+        for subscription in subscriptions:
+            next_billing = pendulum.instance(subscription.next_billing_date).date()
+            
+            # Si la date de facturation est passée ou aujourd'hui
+            if next_billing <= today:
+                # Archivage : on pourrait sauvegarder usage_count dans une table d'historique
+                # Pour l'instant, on réinitialise simplement
+                subscription.usage_count = 0
+                
+                # Mettre à jour la date de prochain paiement
+                if subscription.billing_cycle == "Monthly":
+                    subscription.next_billing_date = next_billing.add(months=1).date()
+                elif subscription.billing_cycle == "Yearly":
+                    subscription.next_billing_date = next_billing.add(years=1).date()
+                
+                session.add(subscription)
+                renewed_count += 1
+        
+        session.commit()
+        print(f"Renouvellement effectué pour {renewed_count} abonnement(s)")
+
+
+if __name__ == "__main__":
+    renew_subscriptions()
+
