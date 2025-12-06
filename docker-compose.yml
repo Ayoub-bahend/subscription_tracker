@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: subtracker-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend-db:/app/data
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    networks:
+      - subtracker-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""  # Utilise le proxy nginx
+    container_name: subtracker-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - subtracker-network
+
+volumes:
+  backend-db:
+    driver: local
+
+networks:
+  subtracker-network:
+    driver: bridge
+
