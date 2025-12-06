@@ -30,5 +30,5 @@ variable "vpc_cidr" {
 variable "eks_node_group_size" {
   description = "Taille du node group EKS (nombre d'instances)"
   type        = number
+  default     = 2
 }
-
