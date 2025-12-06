@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: subtracker-ingress
+  namespace: subtracker
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+spec:
+  tls:
+  - hosts:
+    - subtracker.example.com
+    secretName: subtracker-tls
+  rules:
+  - host: subtracker.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: subtracker-frontend
+            port:
+              number: 80
+      - path: /subscriptions
+        pathType: Prefix
+        backend:
+          service:
+            name: subtracker-backend
+            port:
+              number: 8000
+      - path: /dashboard
+        pathType: Prefix
+        backend:
+          service:
+            name: subtracker-backend
+            port:
+              number: 8000
+      - path: /docs
+        pathType: Prefix
+        backend:
+          service:
+            name: subtracker-backend
+            port:
+              number: 8000
+
