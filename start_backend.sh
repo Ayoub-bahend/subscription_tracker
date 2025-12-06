@@ -2,7 +2,7 @@
 # Script pour démarrer le backend FastAPI
 
 cd "$(dirname "$0")"
-cd backend
+cd app/backend
 
 # Activer l'environnement virtuel si présent
 if [ -d "venv" ]; then
@@ -14,7 +14,7 @@ if [ ! -d "venv" ]; then
     echo "Création de l'environnement virtuel..."
     python3 -m venv venv
     source venv/bin/activate
-    pip install -r ../requirements.txt
+    pip install -r requirements.txt
 fi
 
 # Démarrer le serveur

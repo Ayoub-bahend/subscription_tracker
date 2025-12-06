@@ -2,7 +2,7 @@
 # Script pour démarrer le frontend React
 
 cd "$(dirname "$0")"
-cd frontend
+cd app/frontend
 
 # Vérifier si node_modules existe
 if [ ! -d "node_modules" ]; then
