@@ -38,11 +38,11 @@ resource "aws_eks_node_group" "main" {
 
   scaling_config {
     desired_size = var.node_group_size
-    max_size     = var.node_group_size + 2
+    max_size     = var.node_group_size + 1  # Réduit pour le free tier
     min_size     = 1
   }
 
-  instance_types = ["t3.medium"]
+  instance_types = ["t3.small"]  # Réduit à t3.small pour le free tier (t3.medium peut dépasser)
 
   # Update config
   update_config {

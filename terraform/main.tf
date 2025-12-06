@@ -7,13 +7,6 @@ terraform {
       version = "~> 5.0"
     }
   }
-
-  # Backend S3 pour le state (optionnel pour dev, recommandé pour prod)
-  # backend "s3" {
-  #   bucket = "subtracker-terraform-state"
-  #   key    = "terraform.tfstate"
-  #   region = "eu-west-1"
-  # }
 }
 
 provider "aws" {

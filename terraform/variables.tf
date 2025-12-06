@@ -1,7 +1,7 @@
 variable "aws_region" {
   description = "Région AWS où déployer les ressources"
   type        = string
-  default     = "eu-west-1"
+  default     = "eu-west-3"
 }
 
 variable "environment" {
@@ -30,6 +30,5 @@ variable "vpc_cidr" {
 variable "eks_node_group_size" {
   description = "Taille du node group EKS (nombre d'instances)"
   type        = number
-  default     = 2
 }
 
