@@ -33,15 +33,3 @@ variable "eks_node_group_size" {
   default     = 2
 }
 
-variable "eks_instance_type" {
-  description = "Type d'instance EC2 pour les nodes EKS"
-  type        = string
-  default     = "t3.medium"
-}
-
-variable "allowed_cidr_blocks" {
-  description = "CIDR blocks autorisés pour accéder aux ressources"
-  type        = list(string)
-  default     = ["0.0.0.0/0"] # Pour dev uniquement, restreindre en prod
-}
-
