@@ -1,7 +1,13 @@
 """
 Configuration et fixtures pour les tests pytest
 """
+import sys
 import os
+
+# --- AJOUTER CE BLOC ---
+# Ajoute le dossier courant (où se trouve conftest.py) au chemin de recherche Python
+sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
+
 import tempfile
 from datetime import date
 
