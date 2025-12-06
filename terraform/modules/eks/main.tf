@@ -3,7 +3,7 @@
 resource "aws_eks_cluster" "main" {
   name     = "${var.cluster_name}-${var.environment}"
   role_arn = aws_iam_role.cluster.arn
-  version  = "1.34"
+  version  = "1.29"
 
   vpc_config {
     subnet_ids              = var.subnet_ids
