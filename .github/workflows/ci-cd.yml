@@ -11,7 +11,7 @@ on:
       - dev
 
 env:
-  AWS_REGION: eu-west-1
+  AWS_REGION: eu-west-3
   ECR_REPOSITORY_BACKEND: subtracker-backend
   ECR_REPOSITORY_FRONTEND: subtracker-frontend
 
@@ -127,12 +127,22 @@ jobs:
         working-directory: ./app/frontend
         run: npm ci
 
-  build-and-push:
-    name: Build and Push Docker Images
+  infra:
+    name: Provision Infrastructure
     needs: [lint, test]
+    if: github.event_name == 'push' # On ne déploie l'infra que sur un push, pas une PR
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main')
+    permissions:
+      id-token: write
+      contents: read
     
+    # Définir l'environnement Terraform selon la branche
+    env:
+      TF_VAR_environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
+      TF_VAR_project_name: subtracker
+      TF_VAR_aws_region: eu-west-3
+      # Note: TF_VAR_eks_node_group_size doit être défini ou avoir une valeur par défaut dans variables.tf
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -144,41 +154,78 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
 
-      - name: Get Git commit SHA
-        id: git-sha
-        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+      - name: Terraform Init
+        working-directory: ./terraform
+        run: terraform init
 
-      - name: Build and push Backend image
-        working-directory: ./app/backend
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
-        run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG .
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+      # On valide le plan avant d'appliquer
+      - name: Terraform Plan
+        working-directory: ./terraform
+        run: terraform plan -input=false
 
-      - name: Build and push Frontend image
-        working-directory: ./app/frontend
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
-        run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG .
-          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+      - name: Terraform Apply
+        working-directory: ./terraform
+        run: terraform apply -auto-approve -input=false        
+
+  build-and-push:
+      name: Build and Push Docker Images
+      needs: [infra] # ATTENTION : Dépend maintenant de l'infrastructure
+      runs-on: ubuntu-latest
+      if: github.event_name == 'push'
+      
+      steps:
+        - name: Checkout code
+          uses: actions/checkout@v4
+
+        - name: Configure AWS credentials
+          uses: aws-actions/configure-aws-credentials@v4
+          with:
+            aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+            aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+            aws-region: ${{ env.AWS_REGION }}
+
+        - name: Login to Amazon ECR
+          id: login-ecr
+          uses: aws-actions/amazon-ecr-login@v2
+
+        - name: Get Git commit SHA
+          id: git-sha
+          run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+        # Plus besoin de créer les repos manuellement, Terraform l'a fait dans le job précédent !
+
+        - name: Build and push Backend image
+          working-directory: ./app/backend
+          env:
+            ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+            IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+          run: |
+            docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG .
+            docker tag $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+            docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG
+            docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+
+        - name: Build and push Frontend image
+          working-directory: ./app/frontend
+          env:
+            ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+            IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+          run: |
+            docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG .
+            docker tag $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+            docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG
+            docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
 
   deploy:
     name: Deploy to Kubernetes
     needs: [build-and-push]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' # Déploiement seulement sur main pour l'instant
     
     steps:
       - name: Checkout code
@@ -191,9 +238,10 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Configure kubectl
+      # On récupère le nom du cluster dynamiquement (ou via variable)
+      - name: Update Kubeconfig
         run: |
-          aws eks update-kubeconfig --name subtracker-dev --region ${{ env.AWS_REGION }}
+          aws eks update-kubeconfig --name subtracker-prod --region ${{ env.AWS_REGION }}
 
       - name: Get Git commit SHA
         id: git-sha
