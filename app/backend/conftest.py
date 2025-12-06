@@ -1,67 +1,59 @@
 """
 Configuration et fixtures pour les tests pytest
 """
-import sys
 import os
-
-sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
-
+import tempfile
+from datetime import date
 
 import pytest
-from sqlmodel import Session, SQLModel, create_engine
 from fastapi.testclient import TestClient
-from datetime import date
-import tempfile
-import os
+from sqlmodel import Session, SQLModel, create_engine
 
-from main import app, create_db_and_tables
+# Ensure these imports work by setting PYTHONPATH (see instructions below)
+from main import app
 from models import Subscription
 
-
 @pytest.fixture(scope="function")
-def test_db():
+def test_db_engine():
     """Créer une base de données SQLite temporaire pour chaque test"""
     # Créer un fichier temporaire pour la base de données
     db_fd, db_path = tempfile.mkstemp(suffix='.db')
-    
+
     # Créer l'engine avec la base de test
-    test_engine = create_engine(f"sqlite:///{db_path}", echo=False)
-    
+    engine = create_engine(f"sqlite:///{db_path}", echo=False)
+
     # Créer les tables
-    SQLModel.metadata.create_all(test_engine)
-    
-    yield test_engine
-    
+    SQLModel.metadata.create_all(engine)
+
+    yield engine
+
     # Nettoyage après le test
+    engine.dispose()
     os.close(db_fd)
     os.unlink(db_path)
 
 
 @pytest.fixture(scope="function")
-def session(test_db):
+def session(test_db_engine):
     """Créer une session de base de données pour chaque test"""
-    with Session(test_db) as session:
-        yield session
+    with Session(test_db_engine) as db_session:
+        yield db_session
 
 
 @pytest.fixture(scope="function")
-def client(test_db):
+def client(test_db_engine):
     """Créer un client de test FastAPI avec une base de données de test"""
-    # Créer les tables dans la base de test
-    SQLModel.metadata.create_all(test_db)
+    # Note: SQLModel.metadata.create_all is already called in test_db_engine
     
     # Remplacer temporairement l'engine dans main.py
     import main
     original_engine = main.engine
-    
-    # Remplacer par l'engine de test
-    main.engine = test_db
-    
+    main.engine = test_db_engine
+
     # Créer le client de test
-    test_client = TestClient(app)
-    
-    yield test_client
-    
+    with TestClient(app) as test_client:
+        yield test_client
+
     # Restaurer l'engine original
     main.engine = original_engine
 
@@ -80,6 +72,7 @@ def sample_subscription_data():
 @pytest.fixture
 def sample_subscription(session, sample_subscription_data):
     """Créer un abonnement de test dans la base de données"""
+    # pylint: disable=redefined-outer-name
     subscription = Subscription(**sample_subscription_data, usage_count=0)
     session.add(subscription)
     session.commit()
@@ -91,23 +84,22 @@ def sample_subscription(session, sample_subscription_data):
 def multiple_subscriptions(session):
     """Créer plusieurs abonnements de test"""
     subscriptions_data = [
-        {"name": "Netflix", "price": 17.99, "billing_cycle": "Monthly", 
+        {"name": "Netflix", "price": 17.99, "billing_cycle": "Monthly",
          "next_billing_date": date(2024, 12, 15), "usage_count": 5},
-        {"name": "Spotify", "price": 10.99, "billing_cycle": "Monthly", 
+        {"name": "Spotify", "price": 10.99, "billing_cycle": "Monthly",
          "next_billing_date": date(2024, 12, 20), "usage_count": 30},
-        {"name": "Adobe", "price": 29.99, "billing_cycle": "Monthly", 
+        {"name": "Adobe", "price": 29.99, "billing_cycle": "Monthly",
          "next_billing_date": date(2024, 12, 25), "usage_count": 0},
     ]
-    
+
     subscriptions = []
     for data in subscriptions_data:
         sub = Subscription(**data)
         session.add(sub)
         subscriptions.append(sub)
-    
+
     session.commit()
     for sub in subscriptions:
         session.refresh(sub)
-    
-    return subscriptions
 
+    return subscriptions

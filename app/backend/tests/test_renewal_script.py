@@ -1,43 +1,54 @@
 """
 Tests pour le script de renouvellement automatique
 """
-import pytest
-import pendulum
-from datetime import date, timedelta
-from sqlmodel import Session, create_engine, SQLModel
-import tempfile
+# pylint: disable=redefined-outer-name
 import os
-import sys
-from pathlib import Path
+import tempfile
+from datetime import date, timedelta
 
-# Ajouter le répertoire parent au path pour les imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
+import pendulum
+import pytest
+from sqlmodel import Session, SQLModel, create_engine
 
+# Ensure PYTHONPATH includes backend/ so these work
 from models import Subscription
-from renewal_script import renew_subscriptions
+import renewal_script
 
 
 @pytest.fixture
-def test_db_for_renewal():
+def test_db_engine():
     """Créer une base de données temporaire pour les tests de renouvellement"""
     db_fd, db_path = tempfile.mkstemp(suffix='.db')
-    test_engine = create_engine(f"sqlite:///{db_path}", echo=False)
-    SQLModel.metadata.create_all(test_engine)
-    
-    yield test_engine, db_path
-    
+    engine = create_engine(f"sqlite:///{db_path}", echo=False)
+    SQLModel.metadata.create_all(engine)
+
+    yield engine
+
+    # Cleanup
+    engine.dispose()
     os.close(db_fd)
     os.unlink(db_path)
 
 
+@pytest.fixture
+def mock_renewal_engine(test_db_engine):
+    """
+    Fixture qui remplace temporairement l'engine du script
+    de renouvellement par notre base de test.
+    """
+    original_engine = renewal_script.engine
+    renewal_script.engine = test_db_engine
+    yield
+    renewal_script.engine = original_engine
+
+
 class TestRenewalScript:
     """Tests pour le script de renouvellement"""
-    
-    def test_renewal_monthly_subscription(self, test_db_for_renewal):
+
+    def test_renewal_monthly_subscription(self, test_db_engine, mock_renewal_engine):
         """Test du renouvellement d'un abonnement mensuel"""
-        engine, db_path = test_db_for_renewal
-        
-        with Session(engine) as session:
+        # pylint: disable=unused-argument
+        with Session(test_db_engine) as session:
             # Créer un abonnement mensuel avec date de facturation hier
             yesterday = (pendulum.now() - timedelta(days=1)).date()
             subscription = Subscription(
@@ -51,35 +62,26 @@ class TestRenewalScript:
             session.commit()
             session.refresh(subscription)
             original_id = subscription.id
-        
-        # Exécuter le script de renouvellement avec l'engine de test
-        # On remplace temporairement l'engine dans renewal_script
-        import importlib
-        renewal_script = importlib.import_module('renewal_script')
-        original_engine = renewal_script.engine
-        renewal_script.engine = engine
-        
-        try:
-            renew_subscriptions()
-        finally:
-            renewal_script.engine = original_engine
-        
+
+        # Exécuter le script
+        renewal_script.renew_subscriptions()
+
         # Vérifier les changements
-        with Session(engine) as session:
+        with Session(test_db_engine) as session:
             subscription = session.get(Subscription, original_id)
-            assert subscription.usage_count == 0  # Réinitialisé
-            # La date devrait être repoussée d'un mois
-            next_billing = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
-            expected_date_pendulum = next_billing.add(months=1)
-            expected_date = date(expected_date_pendulum.year, expected_date_pendulum.month, expected_date_pendulum.day)
-            assert subscription.next_billing_date == expected_date
-    
-    def test_renewal_yearly_subscription(self, test_db_for_renewal):
+            assert subscription.usage_count == 0
+
+            # Calcul de la date attendue
+            prev_date = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
+            new_date = prev_date.add(months=1)
+            expected = date(new_date.year, new_date.month, new_date.day)
+
+            assert subscription.next_billing_date == expected
+
+    def test_renewal_yearly_subscription(self, test_db_engine, mock_renewal_engine):
         """Test du renouvellement d'un abonnement annuel"""
-        engine, db_path = test_db_for_renewal
-        
-        with Session(engine) as session:
-            # Créer un abonnement annuel avec date de facturation hier
+        # pylint: disable=unused-argument
+        with Session(test_db_engine) as session:
             yesterday = (pendulum.now() - timedelta(days=1)).date()
             subscription = Subscription(
                 name="Adobe Annual",
@@ -92,30 +94,24 @@ class TestRenewalScript:
             session.commit()
             session.refresh(subscription)
             original_id = subscription.id
-        
-        # Exécuter le script de renouvellement
-        import renewal_script
-        original_engine = renewal_script.engine
-        renewal_script.engine = engine
-        renew_subscriptions()
-        renewal_script.engine = original_engine
-        
-        # Vérifier les changements
-        with Session(engine) as session:
+
+        renewal_script.renew_subscriptions()
+
+        with Session(test_db_engine) as session:
             subscription = session.get(Subscription, original_id)
             assert subscription.usage_count == 0
-            # La date devrait être repoussée d'un an
-            next_billing = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
-            expected_date_pendulum = next_billing.add(years=1)
-            expected_date = date(expected_date_pendulum.year, expected_date_pendulum.month, expected_date_pendulum.day)
-            assert subscription.next_billing_date == expected_date
-    
-    def test_renewal_no_subscriptions_due(self, test_db_for_renewal):
+
+            # Calcul de la date attendue (+1 an)
+            prev_date = pendulum.date(yesterday.year, yesterday.month, yesterday.day)
+            new_date = prev_date.add(years=1)
+            expected = date(new_date.year, new_date.month, new_date.day)
+
+            assert subscription.next_billing_date == expected
+
+    def test_renewal_no_subscriptions_due(self, test_db_engine, mock_renewal_engine):
         """Test qu'aucun renouvellement n'est fait si la date n'est pas passée"""
-        engine, db_path = test_db_for_renewal
-        
-        with Session(engine) as session:
-            # Créer un abonnement avec date de facturation dans le futur
+        # pylint: disable=unused-argument
+        with Session(test_db_engine) as session:
             future_date = (pendulum.now() + timedelta(days=10)).date()
             subscription = Subscription(
                 name="Netflix",
@@ -128,80 +124,58 @@ class TestRenewalScript:
             session.commit()
             session.refresh(subscription)
             original_id = subscription.id
-        
-        # Exécuter le script de renouvellement
-        import renewal_script
-        original_engine = renewal_script.engine
-        renewal_script.engine = engine
-        renew_subscriptions()
-        renewal_script.engine = original_engine
-        
-        # Vérifier qu'aucun changement n'a été fait
-        with Session(engine) as session:
+
+        renewal_script.renew_subscriptions()
+
+        with Session(test_db_engine) as session:
             subscription = session.get(Subscription, original_id)
-            assert subscription.usage_count == 5  # Pas changé
-            assert subscription.next_billing_date == future_date  # Pas changé
-    
-    def test_renewal_multiple_subscriptions(self, test_db_for_renewal):
+            assert subscription.usage_count == 5
+            assert subscription.next_billing_date == future_date
+
+    def test_renewal_multiple_subscriptions(self, test_db_engine, mock_renewal_engine):
         """Test du renouvellement de plusieurs abonnements"""
-        engine, db_path = test_db_for_renewal
-        
-        with Session(engine) as session:
+        # pylint: disable=unused-argument, too-many-locals
+        with Session(test_db_engine) as session:
             yesterday = (pendulum.now() - timedelta(days=1)).date()
             tomorrow = (pendulum.now() + timedelta(days=1)).date()
-            
-            # Abonnement 1 : à renouveler
-            sub1 = Subscription(
+
+            sub_netflix = Subscription(
                 name="Netflix",
                 price=17.99,
                 billing_cycle="Monthly",
                 next_billing_date=yesterday,
                 usage_count=10
             )
-            
-            # Abonnement 2 : à renouveler
-            sub2 = Subscription(
+            sub_spotify = Subscription(
                 name="Spotify",
                 price=10.99,
                 billing_cycle="Monthly",
                 next_billing_date=yesterday,
                 usage_count=20
             )
-            
-            # Abonnement 3 : pas encore à renouveler
-            sub3 = Subscription(
+            sub_adobe = Subscription(
                 name="Adobe",
                 price=29.99,
                 billing_cycle="Monthly",
                 next_billing_date=tomorrow,
                 usage_count=5
             )
-            
-            session.add_all([sub1, sub2, sub3])
-            session.commit()
-            session.refresh(sub1)
-            session.refresh(sub2)
-            session.refresh(sub3)
-            
-            ids = [sub1.id, sub2.id, sub3.id]
-        
-        # Exécuter le script de renouvellement
-        import renewal_script
-        original_engine = renewal_script.engine
-        renewal_script.engine = engine
-        renew_subscriptions()
-        renewal_script.engine = original_engine
-        
-        # Vérifier les changements
-        with Session(engine) as session:
-            s1 = session.get(Subscription, ids[0])
-            s2 = session.get(Subscription, ids[1])
-            s3 = session.get(Subscription, ids[2])
-            
-            # Les deux premiers doivent être renouvelés
-            assert s1.usage_count == 0
-            assert s2.usage_count == 0
-            
-            # Le troisième ne doit pas être renouvelé
-            assert s3.usage_count == 5
 
+            session.add_all([sub_netflix, sub_spotify, sub_adobe])
+            session.commit()
+            # Capture IDs
+            ids = {"netflix": sub_netflix.id, "spotify": sub_spotify.id, "adobe": sub_adobe.id}
+
+        renewal_script.renew_subscriptions()
+
+        with Session(test_db_engine) as session:
+            netflix = session.get(Subscription, ids["netflix"])
+            spotify = session.get(Subscription, ids["spotify"])
+            adobe = session.get(Subscription, ids["adobe"])
+
+            # Les deux premiers doivent être renouvelés
+            assert netflix.usage_count == 0
+            assert spotify.usage_count == 0
+
+            # Le troisième ne doit pas être renouvelé
+            assert adobe.usage_count == 5
