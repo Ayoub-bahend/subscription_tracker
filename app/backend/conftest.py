@@ -10,7 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 
-from main import app, ENGINE
+# CORRECTION ICI : On retire 'ENGINE' car il n'est pas utilisé directement
+from main import app
 from models import Subscription
 
 
@@ -123,3 +124,4 @@ def multiple_subscriptions(session):
         session.refresh(sub)
 
     return subscriptions
+    
