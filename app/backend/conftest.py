@@ -1,6 +1,12 @@
 """
 Configuration et fixtures pour les tests pytest
 """
+import sys
+import os
+
+sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
+
+
 import pytest
 from sqlmodel import Session, SQLModel, create_engine
 from fastapi.testclient import TestClient
