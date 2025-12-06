@@ -4,6 +4,7 @@ Script de renouvellement automatique des abonnements.
 """
 import os
 import pendulum
+from datetime import date
 from sqlmodel import Session, select, create_engine
 from models import Subscription
 
@@ -41,9 +42,11 @@ def renew_subscriptions():
                 
                 # Mettre à jour la date de prochain paiement
                 if subscription.billing_cycle == "Monthly":
-                    subscription.next_billing_date = next_billing.add(months=1).date()
+                    new_date = next_billing.add(months=1)
+                    subscription.next_billing_date = date(new_date.year, new_date.month, new_date.day)
                 elif subscription.billing_cycle == "Yearly":
-                    subscription.next_billing_date = next_billing.add(years=1).date()
+                    new_date = next_billing.add(years=1)
+                    subscription.next_billing_date = date(new_date.year, new_date.month, new_date.day)
                 
                 session.add(subscription)
                 renewed_count += 1
