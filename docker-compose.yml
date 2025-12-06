@@ -3,8 +3,8 @@ version: '3.8'
 services:
   backend:
     build:
-      context: .
-      dockerfile: backend/Dockerfile
+      context: ./app/backend
+      dockerfile: Dockerfile
     container_name: subtracker-backend
     ports:
       - "8000:8000"
@@ -18,7 +18,7 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      context: ./app/frontend
       dockerfile: Dockerfile
       args:
         VITE_API_URL: ""  # Utilise le proxy nginx
@@ -38,4 +38,3 @@ volumes:
 networks:
   subtracker-network:
     driver: bridge
-
