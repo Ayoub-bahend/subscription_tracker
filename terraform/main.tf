@@ -9,18 +9,6 @@ terraform {
   }
 }
 
-provider "aws" {
-  region = var.aws_region
-
-  default_tags {
-    tags = {
-      Project     = "SubTracker"
-      ManagedBy   = "Terraform"
-      Environment = var.environment
-    }
-  }
-}
-
 # Data source pour récupérer les AZs disponibles
 data "aws_availability_zones" "available" {
   state = "available"
