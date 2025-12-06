@@ -130,10 +130,10 @@ def get_dashboard():
         most_valuable = [s["subscription"] for s in valuable_sorted[:3]]
         
         # Pour "least_valuable", on cherche ceux avec 0 usage ou coût par utilisation élevé
-        least_valuable_list = [s for s in subscriptions_with_cpu if s["subscription"].usage_count == 0]
-        least_valuable_list.extend([s for s in subscriptions_with_cpu if s["subscription"].usage_count > 0])
-        least_valuable_sorted = sorted(least_valuable_list, key=lambda x: (
-            x["subscription"].usage_count == 0,  # D'abord ceux à 0 usage
+        # Trier : d'abord ceux à 0 usage (True = 1 vient après False = 0, donc on inverse),
+        # puis par coût par utilisation décroissant
+        least_valuable_sorted = sorted(subscriptions_with_cpu, key=lambda x: (
+            not (x["subscription"].usage_count == 0),  # False pour usage_count==0 (vient en premier)
             -x["cost_per_use"]  # Puis par coût par utilisation décroissant
         ))
         least_valuable = [s["subscription"] for s in least_valuable_sorted[:3]]

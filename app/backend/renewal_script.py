@@ -25,7 +25,13 @@ def renew_subscriptions():
         
         renewed_count = 0
         for subscription in subscriptions:
-            next_billing = pendulum.instance(subscription.next_billing_date).date()
+            # Convertir la date Python en objet Pendulum
+            # next_billing_date est un objet date Python (pas datetime)
+            next_billing = pendulum.date(
+                subscription.next_billing_date.year,
+                subscription.next_billing_date.month,
+                subscription.next_billing_date.day
+            )
             
             # Si la date de facturation est passée ou aujourd'hui
             if next_billing <= today:

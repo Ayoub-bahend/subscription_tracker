@@ -117,8 +117,9 @@ class TestDashboardCalculations:
             })
         
         # Trier : d'abord ceux à 0 usage, puis par cost_per_use décroissant
+        # On utilise not() pour que False (usage_count==0) vienne en premier
         sorted_least_valuable = sorted(subscriptions_with_cpu, key=lambda x: (
-            x["subscription"].usage_count == 0,
+            not (x["subscription"].usage_count == 0),
             -x["cost_per_use"]
         ))
         
