@@ -1,0 +1,230 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_REPOSITORY_BACKEND: subtracker-backend
+  ECR_REPOSITORY_FRONTEND: subtracker-frontend
+
+jobs:
+  lint:
+    name: Linting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        working-directory: ./app/backend
+        run: |
+          pip install -r requirements.txt
+          pip install pylint flake8 black isort
+
+      - name: Lint Python with pylint
+        working-directory: ./app/backend
+        run: |
+          export PYTHONPATH=$PYTHONPATH:.
+          pylint --fail-under=7.0 *.py
+
+      - name: Lint Python with flake8
+        working-directory: ./app/backend
+        run: |
+          flake8 . --max-line-length=120 --extend-ignore=E203,W503 
+
+      - name: Format check with black
+        working-directory: ./app/backend
+        run: |
+          black --check .
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Node dependencies
+        working-directory: ./app/frontend
+        run: npm ci
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: 1.5.0
+
+      - name: Terraform Format Check
+        working-directory: ./terraform
+        run: terraform fmt -check
+
+      - name: Terraform Lint with tflint
+        uses: terraform-linters/setup-tflint@v3
+        with:
+          tflint_version: latest
+
+      - name: Run tflint
+        working-directory: ./terraform
+        run: tflint --init && tflint
+
+      - name: Lint Dockerfile with Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ./app/backend/Dockerfile
+          failure-threshold: warning
+
+      - name: Lint Dockerfile Frontend
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: ./app/frontend/Dockerfile
+          failure-threshold: warning
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        working-directory: ./app/backend
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run Tests
+        working-directory: ./app/backend
+        run: |
+          export PYTHONPATH=$PYTHONPATH:.
+          pytest --cov=. --cov-report=xml --cov-report=term
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./app/backend/coverage.xml
+          flags: backend
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Node dependencies
+        working-directory: ./app/frontend
+        run: npm ci
+
+  build-and-push:
+    name: Build and Push Docker Images
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main')
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Get Git commit SHA
+        id: git-sha
+        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Build and push Backend image
+        working-directory: ./app/backend
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG .
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+
+      - name: Build and push Frontend image
+        working-directory: ./app/frontend
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+        run: |
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG .
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+
+  deploy:
+    name: Deploy to Kubernetes
+    needs: [build-and-push]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig --name subtracker-dev --region ${{ env.AWS_REGION }}
+
+      - name: Get Git commit SHA
+        id: git-sha
+        run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Get AWS Account ID
+        id: aws-account
+        run: echo "account=$(aws sts get-caller-identity --query Account --output text)" >> $GITHUB_OUTPUT
+
+      - name: Deploy to Kubernetes
+        working-directory: ./k8s
+        env:
+          AWS_ACCOUNT_ID: ${{ steps.aws-account.outputs.account }}
+          REGION: ${{ env.AWS_REGION }}
+          IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+        run: |
+          # Remplacer les placeholders
+          find . -name "*.yaml" -exec sed -i "s|<AWS_ACCOUNT_ID>|$AWS_ACCOUNT_ID|g" {} \;
+          find . -name "*.yaml" -exec sed -i "s|<REGION>|$REGION|g" {} \;
+          find . -name "*.yaml" -exec sed -i "s|<IMAGE_TAG>|$IMAGE_TAG|g" {} \;
+          
+          # Déployer
+          kubectl apply -f namespace.yaml
+          kubectl apply -f backend-pvc.yaml
+          kubectl apply -f backend-deployment.yaml
+          kubectl apply -f backend-service.yaml
+          kubectl apply -f frontend-deployment.yaml
+          kubectl apply -f frontend-service.yaml
+          kubectl apply -f ingress.yaml
+          
+          # Attendre que les deployments soient prêts
+          kubectl rollout status deployment/subtracker-backend -n subtracker
+          kubectl rollout status deployment/subtracker-frontend -n subtracker
+

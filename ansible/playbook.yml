@@ -1,0 +1,12 @@
+---
+- name: Configuration des serveurs pour SubTracker
+  hosts: all
+  become: yes
+  vars:
+    docker_version: "24.0"
+    
+  roles:
+    - common
+    - docker
+    - security
+

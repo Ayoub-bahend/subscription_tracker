@@ -1,0 +1,55 @@
+---
+- name: Installer fail2ban
+  apt:
+    name: fail2ban
+    state: present
+    update_cache: yes
+  when: ansible_os_family == "Debian"
+
+- name: Démarrer et activer fail2ban
+  systemd:
+    name: fail2ban
+    state: started
+    enabled: yes
+
+- name: Configurer le pare-feu UFW
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    state: enabled
+  loop:
+    - { rule: allow, port: '22', proto: tcp, comment: 'SSH' }
+    - { rule: allow, port: '80', proto: tcp, comment: 'HTTP' }
+    - { rule: allow, port: '443', proto: tcp, comment: 'HTTPS' }
+  ignore_errors: yes
+
+- name: Activer UFW
+  ufw:
+    state: enabled
+  ignore_errors: yes
+
+- name: Désactiver les root login SSH
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^PermitRootLogin'
+    line: 'PermitRootLogin no'
+    backup: yes
+  notify: restart sshd
+
+- name: Désactiver l'authentification par mot de passe SSH
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^PasswordAuthentication'
+    line: 'PasswordAuthentication no'
+    backup: yes
+  notify: restart sshd
+
+- name: Configurer les mises à jour automatiques de sécurité
+  apt:
+    upgrade: dist
+    update_cache: yes
+    autoremove: yes
+    autoclean: yes
+  when: ansible_os_family == "Debian"
+
