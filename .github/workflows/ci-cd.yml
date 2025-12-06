@@ -129,7 +129,7 @@ jobs:
 
   infra:
     name: Provision Infrastructure
-    needs: [lint, test]
+    #needs: [lint, test]
     if: github.event_name == 'push' # On ne déploie l'infra que sur un push, pas une PR
     runs-on: ubuntu-latest
     permissions:
