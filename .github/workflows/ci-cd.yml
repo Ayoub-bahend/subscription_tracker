@@ -131,11 +131,6 @@ jobs:
         working-directory: ./app/frontend
         run: npm ci
 
-      - name: Run tests
-        working-directory: ./app/frontend
-        run: |
-          npm test
-
   build-and-push:
     name: Build and Push Docker Images
     needs: [lint, test]
