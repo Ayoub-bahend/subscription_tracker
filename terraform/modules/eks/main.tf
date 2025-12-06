@@ -135,6 +135,25 @@ resource "aws_security_group" "cluster" {
   }
 }
 
+# Autoriser les nodes à gérer les disques EBS
+resource "aws_iam_role_policy_attachment" "node_AmazonEBSCSIDriverPolicy" {
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy"
+  role       = aws_iam_role.node.name
+}
+
+# Installer le driver EBS CSI dans le cluster
+resource "aws_eks_addon" "ebs_csi_driver" {
+  cluster_name             = aws_eks_cluster.main.name
+  addon_name               = "aws-ebs-csi-driver"
+  addon_version            = "v1.30.0-eksbuild.1" # Ou une version compatible, Terraform le trouvera souvent tout seul si vous ne mettez pas la version, mais c'est mieux de figer.
+  # Si vous ne connaissez pas la version exacte, commentez la ligne version, Terraform prendra la dernière.
+  
+  depends_on = [
+    aws_iam_role_policy_attachment.node_AmazonEBSCSIDriverPolicy,
+    aws_eks_node_group.main
+  ]
+}
+
 output "cluster_endpoint" {
   value = aws_eks_cluster.main.endpoint
 }
