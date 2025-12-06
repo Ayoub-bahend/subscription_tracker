@@ -5,16 +5,16 @@
 ### 1. Installation du Backend
 
 ```bash
-cd backend
+cd app/backend
 python3 -m venv venv
 source venv/bin/activate  # Sur Windows: venv\Scripts\activate
-pip install -r ../requirements.txt
+pip install -r requirements.txt
 ```
 
 ### 2. Installation du Frontend
 
 ```bash
-cd frontend
+cd app/frontend
 npm install
 ```
 
@@ -38,13 +38,13 @@ Dans deux terminaux séparés :
 
 **Terminal 1 - Backend :**
 ```bash
-cd backend
+cd app/backend
 python main.py
 ```
 
 **Terminal 2 - Frontend :**
 ```bash
-cd frontend
+cd app/frontend
 npm run dev
 ```
 
