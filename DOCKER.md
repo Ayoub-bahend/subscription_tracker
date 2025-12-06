@@ -94,6 +94,8 @@ Ou pour l'automatiser avec un cron dans le conteneur :
 docker-compose exec backend sh -c "echo '0 2 * * * python /app/renewal_script.py' | crontab -"
 ```
 
+Note: Le script de renouvellement se trouve dans `app/backend/renewal_script.py`
+
 ## 📊 Volumes et Persistance
 
 Les données sont stockées dans un volume Docker nommé `backend-db` :

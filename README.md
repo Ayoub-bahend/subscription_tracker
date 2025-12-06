@@ -36,8 +36,8 @@ Consultez [DOCKER.md](DOCKER.md) pour plus de détails sur l'utilisation de Dock
 ### Backend
 
 ```bash
-cd backend
-pip install -r ../requirements.txt
+cd app/backend
+pip install -r requirements.txt
 python main.py
 ```
 
@@ -46,7 +46,7 @@ Le serveur API sera accessible sur `http://localhost:8000`
 ### Frontend
 
 ```bash
-cd frontend
+cd app/frontend
 npm install
 npm run dev
 ```
