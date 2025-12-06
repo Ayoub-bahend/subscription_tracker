@@ -101,6 +101,23 @@ python backend/renewal_script.py
 - Chart.js
 - Pendulum (pour la gestion des dates)
 
+## 🧪 Tests
+
+Le projet inclut une suite complète de tests unitaires et d'intégration :
+
+```bash
+cd backend
+pytest
+```
+
+Pour exécuter avec couverture de code :
+
+```bash
+pytest --cov=. --cov-report=html
+```
+
+Consultez [backend/README_TESTS.md](backend/README_TESTS.md) pour plus de détails sur les tests.
+
 ## 📄 Licence
 
 Ce projet est un projet personnel pour le suivi d'abonnements.
