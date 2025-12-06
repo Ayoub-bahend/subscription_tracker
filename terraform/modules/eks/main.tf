@@ -1,8 +1,4 @@
 # Data source pour récupérer la dernière version EKS
-data "aws_eks_cluster_version" "latest" {
-  cluster_name = var.cluster_name
-}
-
 # EKS Cluster
 resource "aws_eks_cluster" "main" {
   name     = "${var.cluster_name}-${var.environment}"
