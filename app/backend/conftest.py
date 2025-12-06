@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 
-from main import app
+from main import app, ENGINE
 from models import Subscription
 
 
@@ -49,15 +49,18 @@ def client(test_db_engine):
     # Remplacer temporairement l'engine dans main.py
     import main
 
-    original_engine = main.engine
-    main.engine = test_db_engine
+    # Sauvegarder l'engine original (qui est maintenant ENGINE en majuscules)
+    original_engine = main.ENGINE
+
+    # Remplacer par l'engine de test
+    main.ENGINE = test_db_engine
 
     # Créer le client de test
     with TestClient(app) as test_client:
         yield test_client
 
     # Restaurer l'engine original
-    main.engine = original_engine
+    main.ENGINE = original_engine
 
 
 @pytest.fixture
