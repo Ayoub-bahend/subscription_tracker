@@ -11,7 +11,7 @@ spec:
   ingressClassName: nginx
   tls:
   - hosts:
-    - subtracker.example.com
+    - subtracker.app.ayoub.com
     secretName: subtracker-tls
   rules:
   - host: subtracker.example.com
