@@ -13,7 +13,7 @@ RUN npm ci --only=production=false && \
 # Copier le code source
 COPY . .
 
-# Build l'application (utiliser le proxy nginx qui route vers /subscriptions et /dashboard)
+# Build l'application
 ARG VITE_API_URL=
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
@@ -31,9 +31,25 @@ COPY --from=build /app/dist /usr/share/nginx/html
 # Copier la configuration nginx personnalisée
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Créer un utilisateur non-root
-RUN chown -R nginx:nginx /usr/share/nginx/html && \
+# --- CORRECTION CRITIQUE ICI ---
+# 1. On crée les dossiers de cache nécessaires à Nginx
+# 2. On crée le fichier PID vide
+# 3. On donne la propriété de tout ça à l'utilisateur "nginx"
+RUN mkdir -p /var/cache/nginx/client_temp && \
+    mkdir -p /var/cache/nginx/proxy_temp && \
+    mkdir -p /var/cache/nginx/fastcgi_temp && \
+    mkdir -p /var/cache/nginx/uwsgi_temp && \
+    mkdir -p /var/cache/nginx/scgi_temp && \
+    chown -R nginx:nginx /var/cache/nginx && \
+    chown -R nginx:nginx /var/log/nginx && \
+    chown -R nginx:nginx /etc/nginx/conf.d && \
+    touch /var/run/nginx.pid && \
+    chown -R nginx:nginx /var/run/nginx.pid && \
+    chown -R nginx:nginx /usr/share/nginx/html && \
     chmod -R 755 /usr/share/nginx/html
+
+# Utiliser l'utilisateur sécurisé (non-root)
+USER nginx
 
 # Utiliser tini comme entrypoint
 ENTRYPOINT ["/sbin/tini", "--"]
@@ -41,4 +57,3 @@ ENTRYPOINT ["/sbin/tini", "--"]
 EXPOSE 80
 
 CMD ["nginx", "-g", "daemon off;"]
-
