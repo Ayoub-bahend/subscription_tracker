@@ -22,7 +22,7 @@ spec:
         image: <AWS_ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/subtracker-frontend:<IMAGE_TAG>
         imagePullPolicy: Always
         ports:
-        - containerPort: 80
+        - containerPort: 8080
           name: http
         resources:
           requests:
