@@ -1,9 +1,12 @@
-# Data source pour récupérer la dernière version EKS
 # EKS Cluster
 resource "aws_eks_cluster" "main" {
   name     = "${var.cluster_name}-${var.environment}"
   role_arn = aws_iam_role.cluster.arn
   version  = "1.29"
+  access_config {
+    authentication_mode                         = "API_AND_CONFIG_MAP"
+    bootstrap_cluster_creator_admin_permissions = true
+  }
 
   vpc_config {
     subnet_ids              = var.subnet_ids
@@ -34,13 +37,12 @@ resource "aws_eks_node_group" "main" {
 
   scaling_config {
     desired_size = var.node_group_size
-    max_size     = var.node_group_size + 1  # Réduit pour le free tier
+    max_size     = var.node_group_size + 1
     min_size     = 1
   }
 
-  instance_types = ["t3.small"]  # Réduit à t3.small pour le free tier (t3.medium peut dépasser)
+  instance_types = ["t3.small"]
 
-  # Update config
   update_config {
     max_unavailable = 1
   }
@@ -143,10 +145,9 @@ resource "aws_iam_role_policy_attachment" "node_AmazonEBSCSIDriverPolicy" {
 
 # Installer le driver EBS CSI dans le cluster
 resource "aws_eks_addon" "ebs_csi_driver" {
-  cluster_name             = aws_eks_cluster.main.name
-  addon_name               = "aws-ebs-csi-driver"
-  addon_version            = "v1.30.0-eksbuild.1" # Ou une version compatible, Terraform le trouvera souvent tout seul si vous ne mettez pas la version, mais c'est mieux de figer.
-  # Si vous ne connaissez pas la version exacte, commentez la ligne version, Terraform prendra la dernière.
+  cluster_name      = aws_eks_cluster.main.name
+  addon_name        = "aws-ebs-csi-driver"
+  addon_version     = "v1.30.0-eksbuild.1" 
   
   depends_on = [
     aws_iam_role_policy_attachment.node_AmazonEBSCSIDriverPolicy,
@@ -154,6 +155,29 @@ resource "aws_eks_addon" "ebs_csi_driver" {
   ]
 }
 
+# 1. On déclare que l'utilisateur ROOT a le droit d'entrer
+resource "aws_eks_access_entry" "root_access" {
+  cluster_name      = aws_eks_cluster.main.name
+  # ID de votre compte AWS
+  principal_arn     = "arn:aws:iam::864522970972:root" 
+  type              = "STANDARD"
+}
+
+# 2. On lui donne les droits d'ADMINISTRATEUR (ClusterAdmin)
+resource "aws_eks_access_policy_association" "root_policy" {
+  cluster_name      = aws_eks_cluster.main.name
+  policy_arn        = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+  # ID de votre compte AWS
+  principal_arn     = "arn:aws:iam::864522970972:root"
+
+  access_scope {
+    type = "cluster"
+  }
+  
+  depends_on = [aws_eks_access_entry.root_access]
+}
+
+# OUTPUTS
 output "cluster_endpoint" {
   value = aws_eks_cluster.main.endpoint
 }
@@ -165,4 +189,3 @@ output "cluster_name" {
 output "cluster_security_group_id" {
   value = aws_security_group.cluster.id
 }
-
