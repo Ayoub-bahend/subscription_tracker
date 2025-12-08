@@ -51,7 +51,7 @@
 
 ## 4. Zoom sur la CI/CD GitHub Actions
 
-Le workflow `.github/workflows/ci-cd.yml` orchestre un pipeline complet en quatre jobs :
+Le workflow `.github/workflows/ci-cd.yml` pilote désormais six étapes chaînées :
 
 1. **`lint` (qualité statique multi-langages)**  
    - Python : `pylint`, `flake8`, `black --check` exécutés dans `app/backend` avec `PYTHONPATH` défini.  
@@ -65,12 +65,17 @@ Le workflow `.github/workflows/ci-cd.yml` orchestre un pipeline complet en quatr
    - Frontend : `npm ci` prépare l’environnement (ajouter `npm test` ou `vitest` serait le next step).  
    → Il garantit que la logique métier (calcul CPU, renouvellement) reste conforme.
 
-3. **`build-and-push` (images Docker + ECR)**  
+3. **`infra` – Provisioning Terraform automatisé**  
+   - Dépend de `lint` et `test`, s’exécute uniquement sur les `push`.  
+   - Configure AWS (toujours via secrets, à migrer vers OIDC), initialise Terraform dans `./terraform`, exécute `terraform plan` puis `terraform apply` avec des variables dynamiques (`TF_VAR_environment` piloté par la branche, `TF_VAR_aws_region=eu-west-3`).  
+   - C’est ici que VPC/EKS/ECR sont créés/maintenus, ce qui aligne l’infra sur la même pipeline que l’app.
+
+5. **`build-and-push` (images Docker + ECR)**  
    - Déclenché uniquement sur `push` vers `main` après succès de `lint` et `test`.  
    - Authentification AWS via `aws-actions/configure-aws-credentials`, login ECR puis build/push backend & frontend avec double tag (`<sha>`, `latest`).  
    - Ce job concrétise l’idempotence : même SHA → mêmes images. On peut le renforcer en rendant les tags immuables et en ajoutant `trivy image` juste après le build.
 
-4. **`deploy` (kubectl apply)**  
+5. **`deploy` (kubectl apply)**  
    - S’exécute après `build-and-push` sur `main`.  
    - Met à jour le kubeconfig (`aws eks update-kubeconfig --name subtracker-dev`), remplace les placeholders `<AWS_ACCOUNT_ID>`, `<REGION>`, `<IMAGE_TAG>` dans `k8s/*.yaml`, puis applique chaque manifeste et attend les rollouts.  
    - Ce job assure la cohérence entre l’image construite et le manifest déployé (tag = SHA du commit).  
@@ -78,6 +83,10 @@ Le workflow `.github/workflows/ci-cd.yml` orchestre un pipeline complet en quatr
      - Ajouter un `kubectl diff` avant `apply` pour visualiser les changements ;  
      - Injecter un `kubectl set image` plutôt qu’un `sed` global pour éviter la dérive de config ;  
      - Intégrer une étape `terraform plan` conditionnelle pour préparer l’automatisation infra.
+
+6. **(Implication) Sécurité CI/CD**  
+   - Les jobs `infra`, `build-and-push`, `deploy` consomment encore des clés AWS stockées dans `secrets.*`. Activer l’authentification OIDC (`id-token: write`) et supprimer les clés longues durées améliorerait la posture.  
+   - Ajouter Trivy FS/Image, tfsec/checkov, npm audit et Dependabot transformerait cette pipeline en chaîne DevSecOps complète ; coupler `terraform plan` à un `planfile` approuvé avant `apply` renforcerait l’audit trail.     
 
 **Sécurité CI** : Les secrets AWS sont reçus via `secrets.*`, mais il faut compléter par `OIDC` (fédération GitHub → AWS) pour supprimer les clés longues durées, ajouter des scanners (Trivy FS/Image, tfsec/checkov, npm audit) et publier des attestations SLSA si nécessaire.
 
