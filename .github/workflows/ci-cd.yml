@@ -132,7 +132,6 @@ jobs:
       TF_VAR_environment: ${{ github.ref == 'refs/heads/main' && 'prod' || 'dev' }}
       TF_VAR_project_name: subtracker
       TF_VAR_aws_region: eu-west-3
-      # Note: TF_VAR_eks_node_group_size doit être défini ou avoir une valeur par défaut dans variables.tf
 
     steps:
       - name: Checkout code
@@ -229,7 +228,7 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # On récupère le nom du cluster dynamiquement (ou via variable)
+      # On récupère le nom du cluster dynamiquement
       - name: Update Kubeconfig
         run: |
           aws eks update-kubeconfig --name subtracker-prod --region ${{ env.AWS_REGION }}
