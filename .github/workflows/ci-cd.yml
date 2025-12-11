@@ -18,7 +18,7 @@ env:
 jobs:
   lint:
     name: Linting
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -117,15 +117,6 @@ jobs:
         with:
           file: ./app/backend/coverage.xml
           flags: backend
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-
-      - name: Install Node dependencies
-        working-directory: ./app/frontend
-        run: npm ci
 
   infra:
     name: Provision Infrastructure
