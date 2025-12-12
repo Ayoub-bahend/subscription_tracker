@@ -227,7 +227,7 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # On récupère le nom du cluster dynamiquement
+      # On récupère le nom du cluster dynamiquement 
       - name: Update Kubeconfig
         run: |
           aws eks update-kubeconfig --name subtracker-prod --region ${{ env.AWS_REGION }}
