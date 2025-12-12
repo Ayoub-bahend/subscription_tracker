@@ -160,11 +160,11 @@ jobs:
 
       - name: Terraform Apply
         working-directory: ./terraform
-        run: terraform apply -auto-approve -input=false        
+        run: terraform apply -auto-approve -input=false   #traçabilité des modifications d'infra dans les logs du pipeline     
 
   build-and-push:
       name: Build and Push Docker Images
-      needs: [infra] # ATTENTION : Dépend maintenant de l'infrastructure
+      needs: [infra]  #Dépend de l'infrastructure
       runs-on: ubuntu-latest
       if: github.event_name == 'push'
       
@@ -181,19 +181,18 @@ jobs:
 
         - name: Login to Amazon ECR
           id: login-ecr
-          uses: aws-actions/amazon-ecr-login@v2
+          uses: aws-actions/amazon-ecr-login@v2 
 
         - name: Get Git commit SHA
           id: git-sha
           run: echo "sha=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
 
-        # Plus besoin de créer les repos manuellement, Terraform l'a fait dans le job précédent !
 
         - name: Build and push Backend image
           working-directory: ./app/backend
           env:
             ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-            IMAGE_TAG: ${{ steps.git-sha.outputs.sha }}
+            IMAGE_TAG: ${{ steps.git-sha.outputs.sha }} # traçabilité + rollback
           run: |
             docker build -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG .
             docker tag $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
@@ -215,7 +214,7 @@ jobs:
     name: Deploy to Kubernetes
     needs: [build-and-push]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' # Déploiement seulement sur main pour l'instant
+    if: github.ref == 'refs/heads/main' # Déploiement seulement sur main pas de deploiment pour les branches Features
     
     steps:
       - name: Checkout code
